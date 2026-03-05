@@ -3,36 +3,20 @@ import { unstable_reactRouterRSC as reactRouterRSC } from "@react-router/dev/vit
 import { cloudflare } from "@cloudflare/vite-plugin";
 import rsc from "@vitejs/plugin-rsc";
 
-const topology = process.env.REPRO_TOPOLOGY === "fixed" ? "fixed" : "broken";
-const isFixedTopology = topology === "fixed";
-
 export default defineConfig({
   logLevel: "info",
-  define: {
-    __REPRO_FIXED__: JSON.stringify(isFixedTopology),
-  },
   plugins: [
+    reactRouterRSC(),
+    rsc(),
     cloudflare({
       configPath: "./wrangler.jsonc",
       viteEnvironment: {
-        name: isFixedTopology ? "worker" : "rsc",
-        childEnvironments: isFixedTopology ? ["rsc", "ssr"] : ["ssr"],
+        name: "rsc",
+        childEnvironments: ["ssr"],
       },
     }),
-    reactRouterRSC(),
-    rsc(),
   ],
   environments: {
-    ...(isFixedTopology
-      ? {
-          worker: {
-            optimizeDeps: {
-              noDiscovery: false,
-              include: ["react", "react-dom", "react-router"],
-            },
-          },
-        }
-      : {}),
     rsc: {
       optimizeDeps: {
         noDiscovery: false,
@@ -40,6 +24,13 @@ export default defineConfig({
       },
     },
     ssr: {
+      build: {
+        rolldownOptions: {
+          input: {
+            "worker-ssr": "./workers/worker-ssr.ts",
+          },
+        },
+      },
       optimizeDeps: {
         noDiscovery: false,
         include: ["react", "react-dom", "react-router"],
